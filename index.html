@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TSL Price Curve Editor</title>
+  <style>
+    body{margin:0;font-family:Arial,sans-serif;background:#f1f1ee;color:#1d1d1d}.wrap{max-width:1480px;margin:12px auto;padding:12px;background:#fff;border-radius:16px;box-shadow:0 10px 28px rgba(0,0,0,.08)}h1{margin:0 0 4px;font-size:19px}.hint{color:#666;font-size:12px;line-height:1.35;margin-bottom:9px}.layout{display:grid;grid-template-columns:1.5fr .92fr;gap:10px}canvas{width:100%;height:590px;border:1px solid #d9d9d9;border-radius:12px;background:#fff;cursor:crosshair}.panel{display:grid;gap:7px}.box{background:#fafafa;border:1px solid #ddd;border-radius:10px;padding:8px}.row{display:grid;grid-template-columns:1fr 1fr;gap:6px}.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.row4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px}label{font-size:10.5px;color:#555;display:block;margin-bottom:3px}input,select,textarea,button{width:100%;box-sizing:border-box;border:1px solid #cfcfcf;border-radius:7px;padding:5px 6px;font-family:inherit;font-size:11.5px}textarea{min-height:88px;resize:vertical;font-family:Consolas,monospace;font-size:10.5px}button{background:#111;color:#fff;border:none;font-weight:700;cursor:pointer}.muted{background:#eee;color:#111}.mini{font-size:10.5px;color:#666;line-height:1.35}.result{font-size:17px;font-weight:800}.pill{display:inline-block;padding:2px 6px;border-radius:999px;background:#e9e9e9;margin:1px;font-size:10px}.blocks{display:grid;gap:4px}.block{display:grid;grid-template-columns:18px 1fr 48px 38px 48px 38px 34px;gap:4px;align-items:center;font-size:10.5px}.block.simple{grid-template-columns:18px 1fr 54px 40px 34px}.block input[type=checkbox]{width:auto}.block .name{font-weight:700}.lock{font-size:10px;text-align:center}.note{font-size:10.5px;color:#777}.smallTitle{font-weight:800;font-size:11.5px;margin-bottom:5px}.graphTools{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px}.section{font-size:10px;color:#777;font-weight:800;margin-top:2px}.subgroup{border-left:3px solid #111;padding-left:7px;margin-left:8px;display:grid;gap:4px}.parentBlock{background:#efefef;border-radius:8px;padding:4px}.bottomGrid{display:grid;grid-template-columns:.35fr .65fr;gap:8px;margin-top:8px}.formulaBox textarea{min-height:120px}.curveTools{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.danger{background:#fff0f0;color:#8a0000}.green{background:#edf8ef;color:#0a5a20}.pointHint{font-size:10px;color:#777;margin-top:3px}.countryRules{display:grid;gap:4px;margin-top:6px}.countryRule{display:grid;grid-template-columns:56px 48px 72px 48px 82px 24px;gap:4px;align-items:center}.countryRule button{padding:4px;background:#eee;color:#111}.saveTools{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.status{font-size:10px;color:#0a5a20;margin-top:4px}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Редактор формули ставки TSL</h1>
+  <div class="hint">Режим <b>fit coefficients</b> працює як корекція кривої, але без manualCurveCorrection: ти ставиш/тянеш точки на графіку, а система підганяє доступні незаблоковані коефіцієнти формули. Якщо потрібна абсолютно вільна крива — лишив окремий режим manual correction.</div>
+  <div class="layout">
+    <div>
+      <canvas id="chart" width="940" height="590"></canvas>
+      <div class="pointHint">Fit coefficients: клік по графіку — додати точку-ціль, drag — змінити цільову ціну, double click — видалити. Формула змінюється через коефіцієнти. Manual correction: додає окрему плавну корекцію поверх формули.</div>
+
+      <div class="bottomGrid">
+        <div class="box">
+          <div class="mini">Ціна для тестової дистанції:</div>
+          <div class="result" id="result">—</div>
+          <button onclick="resetDefaults()" class="muted" style="margin-top:6px">Reset</button>
+          <div id="breakdown" class="mini" style="margin-top:6px"></div>
+        </div>
+        <div class="box formulaBox">
+          <label>Готовий блок логіки</label>
+          <textarea id="formula" readonly></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="box graphTools">
+        <div><label>Тест km</label><input id="distanceTest" type="number" value="200" min="1"></div>
+        <div><label>Max X km</label><input id="maxDistance" type="number" value="1600" min="300" step="100"></div>
+        <div><label>Max Y EUR</label><input id="maxY" type="number" value="2500" min="300" step="100"></div>
+        <div><label>Крок</label><input id="step" type="number" value="25" min="5" step="5"></div>
+      </div>
+
+      <div class="box row4">
+        <div><label>Кузов</label><select id="body"><option value="tautliner">tautliner</option><option value="frigo">frigo</option><option value="mega">mega</option></select></div>
+        <div><label>LDM</label><input id="dimensions" type="number" value="13.6" step="0.1"></div>
+        <div><label>Stops</label><input id="stops" type="number" value="2" min="2"></div>
+        <div><label>Режим</label><select id="dragMode"><option value="fit">fit coefficients</option><option value="manual">manual correction</option><option value="auto">control points</option></select></div>
+      </div>
+
+      <div class="box curveTools">
+        <button onclick="addFitTargetAtTest()" class="green">+ fit point</button>
+        <button onclick="fitAllTargets()" class="muted">Fit coefficients</button>
+        <button onclick="clearCurvePoints()" class="danger">Clear points</button>
+      </div>
+
+      <div class="box saveTools">
+        <button onclick="saveSettings()" class="green">Save settings</button>
+        <button onclick="loadSettings()" class="muted">Load settings</button>
+        <button onclick="clearSavedSettings()" class="danger">Clear saved</button>
+        <div id="saveStatus" class="status" style="grid-column:1/4"></div>
+      </div>
+
+      <div class="box row4">
+        <div><label>Load country</label><select id="loadingCountry"><option></option><option value="FR">FR</option><option value="DE">DE</option><option value="NL">NL</option><option value="BE">BE</option><option value="PL">PL</option></select></div>
+        <div><label>Load prefix</label><input id="loadingPost" value=""></div>
+        <div><label>Unload country</label><select id="unloadingCountry"><option></option><option value="PL">PL</option><option value="NL">NL</option><option value="BE">BE</option><option value="DE">DE</option><option value="FR">FR</option></select></div>
+        <div><label>Unload prefix</label><input id="unloadingPost" value=""></div>
+      </div>
+
+      <div class="box">
+        <div class="smallTitle">Country / postal corrections</div>
+        <div class="mini">Додавай правила: loading або unloading, країна, початок поштового коду, плюс або мінус, сума EUR.</div>
+        <div id="countryRules" class="countryRules"></div>
+        <button onclick="addCountryRule()" class="green" style="margin-top:6px">+ add country rule</button>
+      </div>
+
+      <div class="box">
+        <div class="smallTitle">Блоки формули: on/off, значення, threshold, lock</div>
+        <div class="blocks">
+          <div class="block simple"><input id="useBase" type="checkbox" checked><span class="name">Base fixed</span><input id="baseFixed" type="number" value="300"><span>EUR</span><label class="lock"><input id="lockBaseFixed" type="checkbox">🔒</label></div>
+          <div class="block simple"><input id="useDistanceMinus" type="checkbox" checked><span class="name">distance -</span><input id="distanceMinus" type="number" value="40"><span>km</span><label class="lock"><input id="lockDistanceMinus" type="checkbox">🔒</label></div>
+          <div class="block simple"><input id="useRate" type="checkbox" checked><span class="name">Taut rate</span><input id="rateTaut" type="number" value="1.5" step="0.05"><span>/km</span><label class="lock"><input id="lockRateTaut" type="checkbox">🔒</label></div>
+          <div class="block simple"><input id="useRateFrigo" type="checkbox" checked><span class="name">Frigo rate</span><input id="rateFrigo" type="number" value="1.6" step="0.05"><span>/km</span><label class="lock"><input id="lockRateFrigo" type="checkbox">🔒</label></div>
+          <div class="block simple"><input id="useMega" type="checkbox" checked><span class="name">Mega bonus</span><input id="megaFixed" type="number" value="220"><span>EUR</span><label class="lock"><input id="lockMega" type="checkbox">🔒</label></div>
+          <div class="block simple"><input id="useFrigo" type="checkbox" checked><span class="name">Frigo bonus</span><input id="frigoFixed" type="number" value="100"><span>EUR</span><label class="lock"><input id="lockFrigo" type="checkbox">🔒</label></div>
+          <div class="block simple"><input id="useDim" type="checkbox" checked><span class="name">Dim ≤3.2 taut</span><input id="dimSmallTaut" type="number" value="320"><span>-EUR</span><label class="lock"><input id="lockDim" type="checkbox">🔒</label></div>
+          <div class="block simple"><input id="useDimMid" type="checkbox" checked><span class="name">Dim ≤8 taut</span><input id="dimMidTaut" type="number" value="200"><span>-EUR</span><label class="lock"><input id="lockDimMid" type="checkbox">🔒</label></div>
+          <div class="block simple"><input id="useDimFrigo" type="checkbox" checked><span class="name">Dim ≤3.2 frigo</span><input id="dimSmallFrigo" type="number" value="200"><span>-EUR</span><label class="lock"><input id="lockDimFrigo" type="checkbox">🔒</label></div>
+
+          <div class="section">Distance discounts</div>
+          <div class="block"><input id="useLong" type="checkbox" checked><span class="name">Discount A</span><input id="long1" type="number" value="0.4" step="0.05"><span>/km</span><input id="long1Start" type="number" value="501"><span>km</span><label class="lock"><input id="lockLong1" type="checkbox">🔒</label></div>
+          <div class="block"><input id="useLong2" type="checkbox" checked><span class="name">Discount B</span><input id="long2" type="number" value="0.3" step="0.05"><span>/km</span><input id="long2Start" type="number" value="1001"><span>km</span><label class="lock"><input id="lockLong2" type="checkbox">🔒</label></div>
+
+          <div class="section">Short distance bonus curve</div>
+          <div class="parentBlock">
+            <div class="block simple"><input id="useShort" type="checkbox" checked><span class="name">Short global x</span><input id="shortScale" type="number" value="1" step="0.05"><span>x</span><label class="lock"><input id="lockShort" type="checkbox">🔒</label></div>
+            <div class="mini" style="margin:2px 0 4px 24px">Short 1–3 нижче множаться на цей global x</div>
+            <div class="subgroup">
+              <div class="block"><input id="useShort1" type="checkbox" checked><span class="name">Short 1</span><input id="short1Rate" type="number" value="35" step="0.5"><span>rate</span><input id="short1End" type="number" value="10"><span>km</span><label class="lock"><input id="lockShort1" type="checkbox">🔒</label></div>
+              <div class="block"><input id="useShort2" type="checkbox" checked><span class="name">Short 2</span><input id="short2Rate" type="number" value="1.5" step="0.05"><span>rate</span><input id="short2End" type="number" value="140"><span>km</span><label class="lock"><input id="lockShort2" type="checkbox">🔒</label></div>
+              <div class="block"><input id="useShort3" type="checkbox" checked><span class="name">Short 3</span><input id="short3Rate" type="number" value="1" step="0.05"><span>rate</span><input id="short3End" type="number" value="300"><span>km</span><label class="lock"><input id="lockShort3" type="checkbox">🔒</label></div>
+            </div>
+          </div>
+
+          <div class="section">Other</div>
+          <div class="block simple"><input id="useStops" type="checkbox" checked><span class="name">Stop bonus</span><input id="stopBonus" type="number" value="100"><span>EUR</span><label class="lock"><input id="lockStop" type="checkbox">🔒</label></div>
+          <div class="block simple"><input id="useCountries" type="checkbox" checked><span class="name">Country scale</span><input id="countryScale" type="number" value="1" step="0.05"><span>x</span><label class="lock"><input id="lockCountry" type="checkbox">🔒</label></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id), canvas=$('chart'), ctx=canvas.getContext('2d');
+const pad={l:55,r:18,t:18,b:42}; let draggingPoint=null;
+let manualPoints=[];
+let fitTargets=[];
+let countryRules=[
+  {type:'loading', country:'FR', prefix:'29', sign:1, amount:300},
+  {type:'unloading', country:'PL', prefix:'', sign:-1, amount:300},
+  {type:'unloading', country:'NL', prefix:'', sign:-1, amount:200},
+  {type:'unloading', country:'BE', prefix:'', sign:-1, amount:150},
+  {type:'unloading', country:'DE', prefix:'4', sign:-1, amount:90}
+];
+const ids=['distanceTest','maxDistance','maxY','step','body','dimensions','stops','dragMode','loadingCountry','loadingPost','unloadingCountry','unloadingPost','useBase','useDistanceMinus','useRate','useRateFrigo','useMega','useFrigo','useDim','useDimMid','useDimFrigo','useLong','useLong2','useStops','useShort','useShort1','useShort2','useShort3','useCountries','baseFixed','distanceMinus','rateTaut','rateFrigo','megaFixed','frigoFixed','dimSmallTaut','dimMidTaut','dimSmallFrigo','long1','long2','long1Start','long2Start','stopBonus','shortScale','short1Rate','short1End','short2Rate','short2End','short3Rate','short3End','countryScale','lockBaseFixed','lockDistanceMinus','lockRateTaut','lockRateFrigo','lockMega','lockFrigo','lockDim','lockDimMid','lockDimFrigo','lockLong1','lockLong2','lockStop','lockShort','lockShort1','lockShort2','lockShort3','lockCountry'];
+function num(id){return Number($(id).value)||0} function on(id){return $(id).checked} function set(id,v){$(id).value=(Math.round(v*100)/100)}
+function isFrigo(){return $('body').value==='frigo'} function isMega(){return $('body').value==='mega'}
+function smoothstep(t){return t*t*(3-2*t)}
+function shortPart(d, rate, end){let fade=end+Math.max(2,Math.round(end*0.08));return rate*Math.min(d,end)*(2-(Math.min(d,fade)-1)/Math.max(1,fade-1))/2}
+function shortBonus(d){if(!on('useShort'))return 0;let v=0;if(on('useShort1'))v+=shortPart(d,num('short1Rate'),num('short1End'));if(on('useShort2'))v+=shortPart(d,num('short2Rate'),num('short2End'));if(on('useShort3'))v+=shortPart(d,num('short3Rate'),num('short3End'));return v*num('shortScale')}
+function countryBonus(){
+ let v=0;
+ for(const r of countryRules){
+   const currentCountry = r.type==='loading' ? $('loadingCountry').value : $('unloadingCountry').value;
+   const currentPrefix = (r.type==='loading' ? $('loadingPost').value : $('unloadingPost').value).trim();
+   const countryOk = !r.country || currentCountry===r.country;
+   const prefixOk = !r.prefix || currentPrefix.startsWith(String(r.prefix).trim());
+   if(countryOk && prefixOk) v += Number(r.sign || 1) * Number(r.amount || 0);
+ }
+ return v*num('countryScale')
+}
+function manualCorrection(d){if(!manualPoints.length)return 0;let pts=[...manualPoints].sort((a,b)=>a.x-b.x);if(d<=pts[0].x)return pts[0].offset;if(d>=pts[pts.length-1].x)return pts[pts.length-1].offset;for(let i=0;i<pts.length-1;i++){let a=pts[i],b=pts[i+1];if(d>=a.x&&d<=b.x){let t=smoothstep((d-a.x)/(b.x-a.x));return a.offset+(b.offset-a.offset)*t}}return 0}
+function renderCountryRules(){
+ const box=$('countryRules'); if(!box)return;
+ box.innerHTML=countryRules.map((r,i)=>`
+   <div class="countryRule">
+     <select onchange="updateCountryRule(${i},'type',this.value)"><option value="loading" ${r.type==='loading'?'selected':''}>load</option><option value="unloading" ${r.type==='unloading'?'selected':''}>unload</option></select>
+     <input value="${r.country||''}" placeholder="FR" oninput="updateCountryRule(${i},'country',this.value.toUpperCase())">
+     <input value="${r.prefix||''}" placeholder="prefix" oninput="updateCountryRule(${i},'prefix',this.value)">
+     <select onchange="updateCountryRule(${i},'sign',Number(this.value))"><option value="1" ${Number(r.sign)>=0?'selected':''}>+</option><option value="-1" ${Number(r.sign)<0?'selected':''}>-</option></select>
+     <input type="number" value="${r.amount||0}" oninput="updateCountryRule(${i},'amount',Number(this.value))">
+     <button onclick="removeCountryRule(${i})">×</button>
+   </div>`).join('');
+}
+function updateCountryRule(i,key,value){countryRules[i][key]=value;renderCountryRules();draw()}
+function addCountryRule(){countryRules.push({type:'loading',country:'',prefix:'',sign:1,amount:0});renderCountryRules();draw()}
+function removeCountryRule(i){countryRules.splice(i,1);renderCountryRules();draw()}
+
+function calc(d,ignoreManual=false){const fr=isFrigo(), mg=isMega(), dim=num('dimensions');let total=0,parts=[];
+ if(on('useBase')){let rate=fr?(on('useRateFrigo')?num('rateFrigo'):0):(on('useRate')?num('rateTaut'):0);let distanceBase = on('useDistanceMinus') ? num('distanceMinus') : 0; let v=(d-distanceBase)*rate+num('baseFixed');total+=v;parts.push(['base',v])}
+ if(on('useMega')&&mg){let v=num('megaFixed');total+=v;parts.push(['mega',v])}
+ if(on('useFrigo')&&fr){let v=num('frigoFixed');total+=v;parts.push(['frigo',v])}
+ if(fr&&on('useDimFrigo')&&dim<=3.2){let v=-num('dimSmallFrigo');total+=v;parts.push(['dim frigo',v])}
+ if(!fr&&on('useDim')&&dim<=3.2){let v=-num('dimSmallTaut');total+=v;parts.push(['dim small',v])}
+ else if(!fr&&on('useDimMid')&&dim<=8){let v=-num('dimMidTaut');total+=v;parts.push(['dim mid',v])}
+ if(on('useLong')&&d>num('long1Start')){let v=-(d-num('long1Start'))*num('long1');total+=v;parts.push([`disc ${num('long1Start')}`,v])}
+ if(on('useLong2')&&d>num('long2Start')){let v=-(d-num('long2Start'))*num('long2');total+=v;parts.push([`disc ${num('long2Start')}`,v])}
+ if(on('useStops')){let v=(num('stops')-2)*num('stopBonus');total+=v;parts.push(['stops',v])}
+ let sb=shortBonus(d); if(sb){total+=sb;parts.push(['short',sb])}
+ if(on('useCountries')){let v=countryBonus();total+=v;parts.push(['country',v])}
+ if(!ignoreManual){let m=manualCorrection(d);total+=m;if(m)parts.push(['manual curve',m])}
+ return {total,parts}}
+function sx(x){return pad.l+x/num('maxDistance')*(canvas.width-pad.l-pad.r)} function sy(y){return pad.t+(1-y/num('maxY'))*(canvas.height-pad.t-pad.b)}
+function fromScreen(px,py){return {x:Math.max(1,Math.min(num('maxDistance'),(px-pad.l)/(canvas.width-pad.l-pad.r)*num('maxDistance'))),y:Math.max(1,Math.min(num('maxY'),(1-(py-pad.t)/(canvas.height-pad.t-pad.b))*num('maxY')))}}
+function curvePoints(ignoreManual=false){let arr=[],max=num('maxDistance'),step=num('step');for(let d=1;d<=max;d+=step)arr.push({x:d,y:calc(d,ignoreManual).total});return arr}
+function drawLine(pts,color,width,dash=[]){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(sx(p.x),sy(p.y)):ctx.moveTo(sx(p.x),sy(p.y)));ctx.stroke();ctx.setLineDash([])}
+function draw(){let maxD=num('maxDistance');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle='#e7e7e7';ctx.lineWidth=1;ctx.fillStyle='#777';ctx.font='11px Arial';for(let i=0;i<=8;i++){let x=Math.max(1,Math.round(maxD*i/8)),px=sx(x);ctx.beginPath();ctx.moveTo(px,pad.t);ctx.lineTo(px,canvas.height-pad.b);ctx.stroke();ctx.fillText(x+' km',px-16,canvas.height-17)}for(let i=0;i<=6;i++){let y=Math.round(num('maxY')*i/6/50)*50,py=sy(y);ctx.beginPath();ctx.moveTo(pad.l,py);ctx.lineTo(canvas.width-pad.r,py);ctx.stroke();ctx.fillText(y+' €',8,py+4)}ctx.strokeStyle='#222';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(pad.l,pad.t);ctx.lineTo(pad.l,canvas.height-pad.b);ctx.lineTo(canvas.width-pad.r,canvas.height-pad.b);ctx.stroke();drawLine(curvePoints(true),'#aaa',2,[6,5]);drawLine(curvePoints(false),'#111',3);let control=[1,100,200,300,450,num('long1Start'),num('long2Start'),maxD].filter((v,i,a)=>v<=maxD&&a.indexOf(v)===i);control.forEach(x=>{let y=calc(x).total;ctx.fillStyle='#111';ctx.beginPath();ctx.arc(sx(x),sy(y),5,0,Math.PI*2);ctx.fill();ctx.fillText(`${Math.round(x)}/${Math.round(y)}`,sx(x)+7,sy(y)-7)});fitTargets.sort((a,b)=>a.x-b.x).forEach((p,i)=>{ctx.fillStyle='#dff4e5';ctx.strokeStyle='#0a5a20';ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx(p.x),sy(p.y),7,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#0a5a20';ctx.fillText(`F${i+1}`,sx(p.x)+8,sy(p.y)+4)});manualPoints.sort((a,b)=>a.x-b.x).forEach((p,i)=>{let y=calc(p.x,true).total+p.offset;ctx.fillStyle='#fff';ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx(p.x),sy(y),7,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#111';ctx.fillText(`M${i+1}`,sx(p.x)+8,sy(y)+4)});let r=calc(num('distanceTest'));$('result').textContent=Math.round(r.total)+' EUR';$('breakdown').innerHTML=r.parts.map(([k,v])=>`<span class="pill">${k}: ${v>=0?'+':''}${Math.round(v)}€</span>`).join('');generateFormula()}
+function findManualPoint(px,py){for(let i=0;i<manualPoints.length;i++){let p=manualPoints[i], y=calc(p.x,true).total+p.offset;if(Math.hypot(sx(p.x)-px,sy(y)-py)<12)return i}return -1}
+function findFitTarget(px,py){for(let i=0;i<fitTargets.length;i++){let p=fitTargets[i];if(Math.hypot(sx(p.x)-px,sy(p.y)-py)<12)return i}return -1}
+function addManualPoint(x,y){let base=calc(x,true).total;manualPoints.push({x:Math.round(x),offset:Math.round(y-base)});draw()}
+function addManualPointAtTest(){let x=num('distanceTest'), y=calc(x).total;addManualPoint(x,y)}
+function clearManualCurve(){manualPoints=[];draw()}
+function clearCurvePoints(){manualPoints=[];fitTargets=[];draw()}
+function addFitTargetAtTest(){let x=num('distanceTest'), y=calc(x,true).total;fitTargets.push({x:Math.round(x),y:Math.round(y)});draw()}
+function smoothManualCurve(){manualPoints=manualPoints.sort((a,b)=>a.x-b.x).map((p,i,a)=>{if(i===0||i===a.length-1)return p;return {x:p.x,offset:Math.round((a[i-1].offset+p.offset+a[i+1].offset)/3)}});draw()}
+function freeParams(){let fr=isFrigo(), params=[];
+ if(on('useBase')&&!on('lockBaseFixed'))params.push({id:'baseFixed',step:20,min:-1000,max:4000});
+ if(on('useDistanceMinus')&&!on('lockDistanceMinus'))params.push({id:'distanceMinus',step:5,min:0,max:300});
+ if(!fr&&on('useRate')&&!on('lockRateTaut'))params.push({id:'rateTaut',step:.05,min:0,max:5});
+ if(fr&&on('useRateFrigo')&&!on('lockRateFrigo'))params.push({id:'rateFrigo',step:.05,min:0,max:6});
+ if(on('useLong')&&!on('lockLong1'))params.push({id:'long1',step:.03,min:0,max:3});
+ if(on('useLong')&&!on('lockLong1'))params.push({id:'long1Start',step:20,min:100,max:num('maxDistance')});
+ if(on('useLong2')&&!on('lockLong2'))params.push({id:'long2',step:.03,min:0,max:3});
+ if(on('useLong2')&&!on('lockLong2'))params.push({id:'long2Start',step:20,min:200,max:num('maxDistance')});
+ if(on('useShort')&&!on('lockShort'))params.push({id:'shortScale',step:.05,min:0,max:5});
+ if(on('useShort1')&&!on('lockShort1'))params.push({id:'short1Rate',step:1,min:0,max:100},{id:'short1End',step:5,min:1,max:100});
+ if(on('useShort2')&&!on('lockShort2'))params.push({id:'short2Rate',step:.1,min:0,max:20},{id:'short2End',step:10,min:10,max:400});
+ if(on('useShort3')&&!on('lockShort3'))params.push({id:'short3Rate',step:.1,min:0,max:20},{id:'short3End',step:10,min:20,max:700});
+ return params;
+}
+function fitError(){if(!fitTargets.length)return 0;return fitTargets.reduce((s,p)=>{let e=calc(p.x,true).total-p.y;return s+e*e},0)/fitTargets.length}
+function optimizeCoefficients(iterations=8){let params=freeParams();if(!params.length||!fitTargets.length)return;let best=fitError();for(let loop=0;loop<iterations;loop++){let improved=false;for(const p of params){let old=num(p.id), bestVal=old;for(const dir of [1,-1]){let nv=Math.max(p.min,Math.min(p.max,old+dir*p.step));set(p.id,nv);let err=fitError();if(err<best){best=err;bestVal=nv;improved=true}}set(p.id,bestVal)}params.forEach(p=>p.step*=0.72);if(!improved&&loop>2)break}}
+function fitFormulaAtDistance(d,target){fitTargets.push({x:Math.round(d),y:Math.round(target)});optimizeCoefficients(10)}
+canvas.addEventListener('mousedown',e=>{const rect=canvas.getBoundingClientRect(),px=(e.clientX-rect.left)*canvas.width/rect.width,py=(e.clientY-rect.top)*canvas.height/rect.height;let fi=findFitTarget(px,py);if(fi>=0){draggingPoint={type:'fit',index:fi};return}let mi=findManualPoint(px,py);if(mi>=0){draggingPoint={type:'manual',index:mi};return}let mode=$('dragMode').value;if(mode==='fit'){let p=fromScreen(px,py);fitTargets.push({x:Math.round(p.x),y:Math.round(p.y)});draggingPoint={type:'fit',index:fitTargets.length-1};optimizeCoefficients(10);draw();return}if(mode==='manual'){let p=fromScreen(px,py);addManualPoint(p.x,p.y);draggingPoint={type:'manual',index:manualPoints.length-1};return}let control=[1,100,200,300,450,num('long1Start'),num('long2Start'),num('maxDistance')];for(let i=0;i<control.length;i++){let x=control[i],y=calc(x).total;if(Math.hypot(sx(x)-px,sy(y)-py)<14){draggingPoint={type:'auto',x};return}}});
+canvas.addEventListener('mousemove',e=>{if(!draggingPoint)return;const rect=canvas.getBoundingClientRect(),px=(e.clientX-rect.left)*canvas.width/rect.width,py=(e.clientY-rect.top)*canvas.height/rect.height,p=fromScreen(px,py);if(draggingPoint.type==='fit'){fitTargets[draggingPoint.index]={x:Math.round(p.x),y:Math.round(p.y)};optimizeCoefficients(8)}else if(draggingPoint.type==='manual'){let base=calc(p.x,true).total;manualPoints[draggingPoint.index]={x:Math.round(p.x),offset:Math.round(p.y-base)}}else{fitFormulaAtDistance(draggingPoint.x,p.y)}draw()});window.addEventListener('mouseup',()=>draggingPoint=null);
+canvas.addEventListener('dblclick',e=>{const rect=canvas.getBoundingClientRect(),px=(e.clientX-rect.left)*canvas.width/rect.width,py=(e.clientY-rect.top)*canvas.height/rect.height;let fi=findFitTarget(px,py);if(fi>=0){fitTargets.splice(fi,1);draw();return}let mi=findManualPoint(px,py);if(mi>=0){manualPoints.splice(mi,1);draw()}});
+function countryRulesFormula(){
+ if(!countryRules.length)return '0';
+ return countryRules.map(r=>{
+   const side = r.type==='loading' ? 'loading' : 'unloading';
+   const country = String(r.country||'').trim();
+   const prefix = String(r.prefix||'').trim();
+   const value = Number(r.sign||1)*Number(r.amount||0);
+   const checks=[];
+   if(country) checks.push(`${side}_country == "${country}"`);
+   if(prefix) checks.push(`${side}_postal_code == "${prefix}"`);
+   const condition = checks.length ? checks.join(' && ') : 'true';
+   return `(${condition} ? ${value} : 0)`;
+ }).join(' + ');
+}
+function collectSettings(){
+ const values={}; ids.forEach(id=>{const el=$(id); if(el) values[id]=el.type==='checkbox'?el.checked:el.value});
+ return {values, countryRules, manualPoints, fitTargets};
+}
+function applySettings(data){
+ if(!data)return;
+ Object.entries(data.values||{}).forEach(([id,val])=>{const el=$(id); if(el){if(el.type==='checkbox')el.checked=!!val; else el.value=val}});
+ countryRules=Array.isArray(data.countryRules)?data.countryRules:countryRules;
+ manualPoints=Array.isArray(data.manualPoints)?data.manualPoints:[];
+ fitTargets=Array.isArray(data.fitTargets)?data.fitTargets:[];
+ renderCountryRules();draw();
+}
+function saveSettings(){
+ const data = collectSettings();
+ const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+ const url = URL.createObjectURL(blob);
+ const a = document.createElement('a');
+ const ts = new Date().toISOString().replace(/[:.]/g,'-');
+ a.href = url;
+ a.download = `tsl_price_settings_${ts}.json`;
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ URL.revokeObjectURL(url);
+ $('saveStatus').textContent='Saved as JSON file';
+ setTimeout(()=>$('saveStatus').textContent='',2500);
+}
+function loadSettings(){
+ const input = document.createElement('input');
+ input.type = 'file';
+ input.accept = 'application/json';
+ input.onchange = e => {
+   const file = e.target.files[0];
+   if(!file) return;
+   const reader = new FileReader();
+   reader.onload = () => {
+     try{
+       const data = JSON.parse(reader.result);
+       applySettings(data);
+       $('saveStatus').textContent='Loaded from JSON file';
+     }catch(err){
+       $('saveStatus').textContent='Invalid JSON file';
+     }
+     setTimeout(()=>$('saveStatus').textContent='',2500);
+   };
+   reader.readAsText(file);
+ };
+ input.click();
+}
+function clearSavedSettings(){
+ $('saveStatus').textContent='No local storage used (JSON files only)';
+ setTimeout(()=>$('saveStatus').textContent='',2500);
+}
+
+function manualFormula(){if(!manualPoints.length)return '';let pts=[...manualPoints].sort((a,b)=>a.x-b.x).map(p=>`{x:${p.x}, offset:${p.offset}}`).join(', ');return `\n+ manualCurveCorrection(distance, [${pts}])`}
+function generatedShortFormula(){
+ if(!on('useShort')) return [];
+ const lines=[];
+ if(on('useShort1')){
+   const end=num('short1End');
+   const fade=end+2;
+   const div=end;
+   lines.push(`+ ${num('short1Rate')} *Math.min(distance,${end}) *(2 - (Math.min(distance,${fade})-1)/${div})/ 2`);
+ }
+ if(on('useShort2')){
+   const end=num('short2End');
+   const fade=end+10;
+   const div=fade;
+   lines.push(`+ ${num('short2Rate')} *Math.min(distance,${end}) *(2 - (Math.min(distance,${fade})-1)/${div})/ 2`);
+ }
+ if(on('useShort3')){
+   const end=num('short3End');
+   const fade=end+50;
+   const div=end;
+   lines.push(`+ ${num('short3Rate')} *Math.min(distance,${end}) *(2 - (Math.min(distance,${fade})-1)/${div})/ 2`);
+ }
+ if(num('shortScale')!==1) return lines.map(l=>`${l} * ${num('shortScale')}`);
+ return lines;
+}
+function countryRulesFormulaLines(){
+ if(!countryRules.length)return [];
+ return countryRules.map(r=>{
+   const side = r.type==='loading' ? 'loading' : 'unloading';
+   const country = String(r.country||'').trim();
+   const prefix = String(r.prefix||'').trim();
+   const amount = Number(r.amount||0);
+   const sign = Number(r.sign||1);
+   const checks=[];
+   if(country) checks.push(`${side}_country == "${country}"`);
+   if(prefix) checks.push(`${side}_postal_code == "${prefix}"`);
+   const condition = checks.length ? checks.join(' && ') : 'true';
+   return `${sign >= 0 ? '+' : '-'} (${condition} ? ${amount} : 0)`;
+ });
+}
+function generateFormula(){
+ const m=manualFormula();
+ const frigoCondition=`CONTAINS(LOWER(vehicle_body), "Chłodnia") &&
+  !CONTAINS(LOWER(vehicle_body), "Plandeka") &&
+  !CONTAINS(LOWER(vehicle_body), "Firanka")`;
+ const lines=[];
+
+ if(on('useBase')){
+   const distanceBase = on('useDistanceMinus') ? num('distanceMinus') : 0;
+   const frigoRate = on('useRateFrigo') ? num('rateFrigo') : 0;
+   const tautRate = on('useRate') ? num('rateTaut') : 0;
+   lines.push(`((distance-${distanceBase}) * (
+  ${frigoCondition}? 
+${frigoRate}*1 : 
+${tautRate}*1
+) 
++ ${num('baseFixed')}*1)`);
+ }
+
+ if(on('useMega')) lines.push(`+ (CONTAINS(LOWER(vehicle_body), "Mega")? ${num('megaFixed')} : 0)`);
+ if(on('useFrigo')) lines.push(`+ (${frigoCondition}? 
+${num('frigoFixed')}*1 : 
+0)`);
+
+ const dimFrigo = on('useDimFrigo') ? num('dimSmallFrigo') : 0;
+ const dimSmall = on('useDim') ? num('dimSmallTaut') : 0;
+ const dimMid = on('useDimMid') ? num('dimMidTaut') : 0;
+ if(on('useDimFrigo') || on('useDim') || on('useDimMid')){
+   lines.push(`- (${frigoCondition}? 
+(dimensions <= 3.2 ? ${dimFrigo} : 0): 
+(dimensions <= 3.2 ? ${dimSmall} : 
+(dimensions <= 8 ? ${dimMid} : 0)) )`);
+ }
+
+ if(on('useLong')) lines.push(`- (distance > ${num('long1Start')} ? (distance-${num('long1Start')}) * ${num('long1')} : 0)`);
+ if(on('useLong2')) lines.push(`- (distance > ${num('long2Start')} ? (distance-${num('long2Start')}) * ${num('long2')} : 0)`);
+ if(on('useStops')) lines.push(`+ (stops_count - 2) * ${num('stopBonus')}`);
+ generatedShortFormula().forEach(l=>lines.push(l));
+ if(on('useCountries')) countryRulesFormulaLines().forEach(l=>lines.push(l));
+ if(m) lines.push(m.trimStart());
+ $('formula').value = lines.length ? lines.join('\n\n') : '0';
+}
+function fitAllTargets(){optimizeCoefficients(20);draw()}
+function resetDefaults(){manualPoints=[];fitTargets=[];countryRules=[{type:'loading', country:'FR', prefix:'29', sign:1, amount:300},{type:'unloading', country:'PL', prefix:'', sign:-1, amount:300},{type:'unloading', country:'NL', prefix:'', sign:-1, amount:200},{type:'unloading', country:'BE', prefix:'', sign:-1, amount:150},{type:'unloading', country:'DE', prefix:'4', sign:-1, amount:90}];renderCountryRules();[['baseFixed',300],['distanceMinus',40],['rateTaut',1.5],['rateFrigo',1.6],['megaFixed',220],['frigoFixed',100],['dimSmallTaut',320],['dimMidTaut',200],['dimSmallFrigo',200],['long1',0.4],['long2',0.3],['long1Start',501],['long2Start',1001],['stopBonus',100],['shortScale',1],['short1Rate',35],['short1End',10],['short2Rate',1.5],['short2End',140],['short3Rate',1],['short3End',300],['countryScale',1],['maxY',2500],['maxDistance',1600]].forEach(([i,v])=>$(i).value=v);draw()}
+ids.forEach(id=>$(id).addEventListener('input',draw));renderCountryRules();draw();
+</script>
+</body>
+</html>
