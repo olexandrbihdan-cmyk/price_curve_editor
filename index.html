@@ -313,9 +313,7 @@ function countryRulesFormulaLines(){
 }
 function generateFormula(){
  const m=manualFormula();
- const frigoCondition=`CONTAINS(LOWER(vehicle_body), "Chłodnia") &&
-  !CONTAINS(LOWER(vehicle_body), "Plandeka") &&
-  !CONTAINS(LOWER(vehicle_body), "Firanka")`;
+ const frigoCondition=`CONTAINS(vehicle_body, "frigo")`;
  const lines=[];
 
  if(on('useBase')){
@@ -323,26 +321,26 @@ function generateFormula(){
    const frigoRate = on('useRateFrigo') ? num('rateFrigo') : 0;
    const tautRate = on('useRate') ? num('rateTaut') : 0;
    lines.push(`((distance-${distanceBase}) * (
-  ${frigoCondition}? 
-${frigoRate}*1 : 
-${tautRate}*1
+  ${frigoCondition} ? 
+${frigoRate} : 
+${tautRate}
 ) 
-+ ${num('baseFixed')}*1)`);
++ ${num('baseFixed')})`);
  }
 
- if(on('useMega')) lines.push(`+ (CONTAINS(LOWER(vehicle_body), "Mega")? ${num('megaFixed')} : 0)`);
- if(on('useFrigo')) lines.push(`+ (${frigoCondition}? 
-${num('frigoFixed')}*1 : 
+ if(on('useMega')) lines.push(`+ (CONTAINS(vehicle_body, "mega") ? ${num('megaFixed')} : 0)`);
+ if(on('useFrigo')) lines.push(`+ (${frigoCondition} ? 
+${num('frigoFixed')} : 
 0)`);
 
  const dimFrigo = on('useDimFrigo') ? num('dimSmallFrigo') : 0;
  const dimSmall = on('useDim') ? num('dimSmallTaut') : 0;
  const dimMid = on('useDimMid') ? num('dimMidTaut') : 0;
  if(on('useDimFrigo') || on('useDim') || on('useDimMid')){
-   lines.push(`- (${frigoCondition}? 
-(dimensions <= 3.2 ? ${dimFrigo} : 0): 
+   lines.push(`- (${frigoCondition} ? 
+(dimensions <= 3.2 ? ${dimFrigo} : 0) : 
 (dimensions <= 3.2 ? ${dimSmall} : 
-(dimensions <= 8 ? ${dimMid} : 0)) )`);
+(dimensions <= 8 ? ${dimMid} : 0)))`);
  }
 
  if(on('useLong')) lines.push(`- (distance > ${num('long1Start')} ? (distance-${num('long1Start')}) * ${num('long1')} : 0)`);
