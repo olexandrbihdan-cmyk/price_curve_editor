@@ -125,7 +125,7 @@ const ids=['distanceTest','maxDistance','maxY','step','body','dimensions','stops
 function num(id){return Number($(id).value)||0} function on(id){return $(id).checked} function set(id,v){$(id).value=(Math.round(v*100)/100)}
 function isFrigo(){return $('body').value==='frigo'} function isMega(){return $('body').value==='mega'}
 function smoothstep(t){return t*t*(3-2*t)}
-function shortPart(d, rate, end){let fade=end+Math.max(2,Math.round(end*0.08));return rate*Math.min(d,end)*(2-(Math.min(d,fade)-1)/Math.max(1,fade-1))/2}
+function shortPart(d, rate, end){if(end<=0)return 0;let m=Math.min(d,end);return rate*m*(2 - m/end)/2}
 function shortBonus(d){if(!on('useShort'))return 0;let v=0;if(on('useShort1'))v+=shortPart(d,num('short1Rate'),num('short1End'));if(on('useShort2'))v+=shortPart(d,num('short2Rate'),num('short2End'));if(on('useShort3'))v+=shortPart(d,num('short3Rate'),num('short3End'));return v*num('shortScale')}
 function countryBonus(){
  let v=0;
@@ -277,21 +277,15 @@ function generatedShortFormula(){
  const lines=[];
  if(on('useShort1')){
    const end=num('short1End');
-   const fade=end+2;
-   const div=end;
-   lines.push(`+ ${num('short1Rate')} *Math.min(distance,${end}) *(2 - (Math.min(distance,${fade})-1)/${div})/ 2`);
+   lines.push(`+ ${num('short1Rate')} * Math.min(distance, ${end}) * (2 - Math.min(distance, ${end}) / ${end}) / 2`);
  }
  if(on('useShort2')){
    const end=num('short2End');
-   const fade=end+10;
-   const div=fade;
-   lines.push(`+ ${num('short2Rate')} *Math.min(distance,${end}) *(2 - (Math.min(distance,${fade})-1)/${div})/ 2`);
+   lines.push(`+ ${num('short2Rate')} * Math.min(distance, ${end}) * (2 - Math.min(distance, ${end}) / ${end}) / 2`);
  }
  if(on('useShort3')){
    const end=num('short3End');
-   const fade=end+50;
-   const div=end;
-   lines.push(`+ ${num('short3Rate')} *Math.min(distance,${end}) *(2 - (Math.min(distance,${fade})-1)/${div})/ 2`);
+   lines.push(`+ ${num('short3Rate')} * Math.min(distance, ${end}) * (2 - Math.min(distance, ${end}) / ${end}) / 2`);
  }
  if(num('shortScale')!==1) return lines.map(l=>`${l} * ${num('shortScale')}`);
  return lines;

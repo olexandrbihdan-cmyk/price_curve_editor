@@ -216,11 +216,11 @@ distance * 1.2
 
 ### 10. Крива надбавки за перші кілометри (завантаження/розвантаження)
 ```
-+ 16 * Math.min(distance, 10) * (2 - (Math.min(distance, 12) - 1) / 10) / 2
-+ 1.5 * Math.min(distance, 140) * (2 - (Math.min(distance, 150) - 1) / 150) / 2
-+ 0.3 * Math.min(distance, 300) * (2 - (Math.min(distance, 350) - 1) / 300) / 2
++ 16 * Math.min(distance, 10) * (2 - Math.min(distance, 10) / 10) / 2
++ 1.5 * Math.min(distance, 140) * (2 - Math.min(distance, 140) / 140) / 2
++ 0.3 * Math.min(distance, 300) * (2 - Math.min(distance, 300) / 300) / 2
 ```
-> Логіка: нелінійна надбавка, яка зменшується зі збільшенням відстані. Корисно для моделювання вартості зупинок.
+> Логіка: плавна квадратична крива згасання приросту, яка зростає від 0 до заданої дистанції, досягає піка і далі залишається сталою без просідання.
 
 ### 11. Надбавка за кількість зупинок
 ```
@@ -252,9 +252,9 @@ distance * 1.2
 
 + (stops_count - 2) * 80
 
-+ 16 * Math.min(distance, 10) * (2 - (Math.min(distance, 12) - 1) / 10) / 2
-+ 1.5 * Math.min(distance, 140) * (2 - (Math.min(distance, 150) - 1) / 150) / 2
-+ 0.3 * Math.min(distance, 300) * (2 - (Math.min(distance, 350) - 1) / 300) / 2
++ 16 * Math.min(distance, 10) * (2 - Math.min(distance, 10) / 10) / 2
++ 1.5 * Math.min(distance, 140) * (2 - Math.min(distance, 140) / 140) / 2
++ 0.3 * Math.min(distance, 300) * (2 - Math.min(distance, 300) / 300) / 2
 
 + (loading_country == "FR" && loading_postal_code == "29" ? 250 : 0)
 + (loading_country == "FR" && loading_postal_code == "22" ? 150 : 0)
